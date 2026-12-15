@@ -5,7 +5,7 @@ import { FD } from './FormDots';
 import Icon from './Icon';
 import { AvatarLightbox } from './AvatarLightbox';
 import { RecentMatches } from './RecentMatches';
-import { win, formatDate, setTotals, flagEmoji, getAge, findAvatar, compareBestPair } from '../utils/helpers';
+import { win, formatDate, setTotals, flagEmoji, getAge, findAvatar, compareBestPair, compareWorstPair } from '../utils/helpers';
 import { gradeColor } from '../utils/grade';
 import { calcElo } from '../utils/elo';
 
@@ -228,11 +228,7 @@ export function PlayerStats({players,ps:_ps,pm,getStreak:_getStreak,getForm:_get
     // by lowest win rate. Reported case: Basel/Jawad (4L) ranked below Basel/Hani
     // (3L) because both sat at 0% and the old win-rate sort couldn't separate them.
     // Order: most losses → worst games-diff → most games played.
-    const worstSorted=[...partnershipsRaw].filter(p=>[p.a,p.b].slice().sort().join('|')!==bestKey).sort((a,b)=>{
-      if(b.l!==a.l)return b.l-a.l;
-      if((a.gamesDiff||0)!==(b.gamesDiff||0))return (a.gamesDiff||0)-(b.gamesDiff||0);
-      return (b.w+b.l)-(a.w+a.l);
-    });
+    const worstSorted=[...partnershipsRaw].filter(p=>[p.a,p.b].slice().sort().join('|')!==bestKey).sort(compareWorstPair);
     // S053 Issue #23 follow-up: removed `partnerships.length >= 6` gate so the per-player
     // drill-down shows Worst Pairs whenever ANY losing partnership exists for this player.
     // The 6-partnership minimum was league-scale logic copied into the per-player view,
