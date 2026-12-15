@@ -3,7 +3,7 @@
 **Project:** PadelHub
 **Phase:** Pre-store-launch (UI bug fixes from user-filed issues)
 **Duration:** ~2.5 hours
-**Commits:** `2b8ce71` (squash of PR #162 — app, deployed, SW v248) + close-out docs commit
+**Commits:** `2b8ce71` (squash of PR #162 — app, SW v248), `d95a1f6` (squash of PR #163 — app, SW v249), both deployed; docs `6c849fe` + follow-up docs commit
 
 ---
 
@@ -54,11 +54,22 @@
 - PR #162 opened + squash-merged via the Node client → `2b8ce71`. Vercel `dpl_26oyhzqHrcFrN11Etd8eFzDDP3cm` READY (production); live `sw.js` serves `padelhub-v248`.
 
 ### Found en route (NOT fixed — flagged)
-- **Combos tab counts non-approved matches.** App.jsx `combos` iterates `matches` (all statuses — the query has no status filter), not `approvedMatches`/`individualMatches`. Padel Stars has 2 `incomplete` S1 matches, which add phantom 1-match records (e.g. MAK + Moody 1W-0L, Basel + Luke 1W-0L). Live Combos #1/#2 are unaffected (both 4W), but the counts are wrong. It also includes pairs-season matches (#92).
+- ~~**Combos tab counts non-approved matches.**~~ **Resolved in the follow-up: the screen was unreachable dead code and was deleted (PR #163).** App.jsx `combos` iterates `matches` (all statuses — the query has no status filter), not `approvedMatches`/`individualMatches`. Padel Stars has 2 `incomplete` S1 matches, which add phantom 1-match records (e.g. MAK + Moody 1W-0L, Basel + Luke 1W-0L). Live Combos #1/#2 are unaffected (both 4W), but the counts are wrong. It also includes pairs-season matches (#92).
 - `PlayerStats` partnership builder does `const [a,b]=team.sort()`, mutating `m.team_a` / `m.team_b` in place.
 
 ### Apple Sign-In client secret (NOT done — USER action)
 - Expires **2026-12-18** (generated 2026-06-21, S092). The sandbox blocked Claude from reading the `.p8` signing key (correct). The script is now path-portable; the user runs it and pastes the JWT into Supabase → Authentication → Providers → Apple → Secret Key.
+
+### Follow-up in the same session — season award, duos standings, dead code (PR #163, SW v249)
+- **"Combos tab" correction:** the user could not find it — there is none. The nav is `TL`/`TR` in `theme.js` (Ranking, Matches, Players, Game Mode); no `setTab("combos")`, sidebar item or deep link exists. `CombosView` was unreachable but still bundled and prefetched. The S106 change to it and the flagged "Combos bug" were both invisible to users.
+- **USER decisions (AskUserQuestion):** delete CombosView; align the WhatsApp report worst pair with #160; duos standings wins-first.
+- **Season award Top Pair** (`calculateSeasonAwards`, also the report's "Best partnership") now `pairRecords(...).sort(compareBestPair)[0]` — no 3-match minimum. The old rule broke ties by loop order: S2 already gave Jawad + Nikhil only because a 67% tie with Moody + ahmadabdeljaber was resolved by insertion order. Awards only render for **ended** seasons; S1 stays Husain + Moody under both rules, so nothing changes visibly today.
+- **Report "Worst partnership"** now `compareWorstPair` (#160 rule), excluding the Top Pair and pairs that never lost. PlayerStats' Worst Pair card refactored onto the same helper (unchanged output).
+- **New helpers** (`utils/helpers.js`): `compareWorstPair`, `pairRecords(matches)` (W/L/games-diff per 2-player team, copies before sorting — no mutation), `comparePairStanding` (wins → win rate → ELO → matches played).
+- **Duos (pre-built team) seasons:** none exist in production (all 4 seasons individual, 0 registered pairs). `PairsRanking` (Ranking tab) and `PairsList` pair cards sorted EFF% first; Pair Standings sorted wins first → a 1-0 pair topped the leaderboard while Standings showed the 6-2 pair. All three now use `comparePairStanding`, identical to the individual Ranking (`seasonLb`). PairsList's two memos merged into one `ranked`; footer text corrected to the real order.
+- **Deleted** `src/components/CombosView.jsx` (221 lines) + its lazy import, prefetch, the unused `combos` memo (which iterated all match statuses) and the tab render. It used inline styles only, so no CSS was orphaned.
+- **Verification:** new harness `run2.cjs` — real data: the Analytics Best/Worst cards equal the award/report picks from the same helpers (S1, S2); `pairRecords` W/total identical to the old award aggregation; no input mutation; Worst card equals an independent #160 spec on both main and fix. Synthetic duos season: all three surfaces Bravo 6-2 > Charlie 3-4 > Alpha 1-0 > Delta 0-4. **14/14 fix; main 3/6** (Ranking + cards put Alpha first). S106 harness re-run 12/12. `calculateSeasonAwards`/`buildSeasonReport` themselves are not executed by any harness — checked by code read (no leftovers; `awards.topPair` and `worstPair` shapes match every consumer).
+- **Shipping:** `pr.cjs` was rewritten to take branch/title/body as arguments (it still hardcoded the merged S106 branch) and to abort on a head mismatch. First dry run showed `state=unstable`: a second Vercel project (`project-eg86y`, reports on every commit) was still pending; it turned green and the PR went `clean` before the merge.
 
 ---
 
@@ -79,7 +90,7 @@
 
 ## Key Decisions
 - Best Pair = most wins → win rate → games-diff → games (USER, option B).
-- Spread = PlayerStats + CombosView only (USER). Season award rule and a CombosView season picker deferred.
+- Spread = PlayerStats + CombosView only (USER). **Corrected later the same session:** CombosView turned out to be unreachable, so that part of the spread did nothing; the follow-up deleted it and aligned the season award instead (USER).
 - Did NOT import a root CA into the work PC's trust store and did not use insecure flags for the API; Node with bundled roots instead.
 - #161 stays OPEN until on-device confirmation (same as #158–#160).
 
@@ -93,6 +104,7 @@
 | 2026-12-15 | First harness run reported the "no ELO suffix" check as PASS on 0 options | The assertion didn't guard against empty input; the selects only exist on the H2H sub-tab | **Every "none of X" assertion needs a sibling "found N>0 X" assertion.** |
 | 2026-12-15 | Commit message claimed the Analytics card and the Combos tab "can never disagree" | Same comparator ≠ same data scope (Combos is all-time) | **State exactly what shared code guarantees (same ordering), not more.** |
 | 2026-12-15 | Wrote a temp file at the drive root and `rm`'d it in one command; the safety check blocked it | Sloppy one-liner | **Temp files go in the scratchpad; then no `rm` is needed.** |
+| 2026-12-15 | Told the user about a "Combos tab", changed its sorting in PR #162, then flagged a "Combos bug" — the screen was unreachable dead code | Grepped for the component, not for a route to it | **Before proposing a change to a surface, prove it is reachable: grep the nav arrays (`TL`/`TR` in theme.js), every `setTab(` and the sidebar.** |
 
 ### Validated Patterns
 - **Node + `gh auth token` as a GitHub REST client** when gh's Go TLS fails on Windows. Node verifies against its bundled Mozilla roots, so it isn't a bypass. **Why:** keeps the PR workflow (open, dry-run mergeability, squash-merge) on a locked-down corporate PC.
@@ -104,9 +116,8 @@
 ## Next Actions
 - [ ] **USER, by 2026-12-18:** regenerate the Apple client secret and paste it into Supabase (command in `tasks/todo.md`).
 - [ ] **USER:** confirm on device (fully close + reopen the PWA): S2 Best Pair = Jawad + Nikhil; H2H dropdown without ELO; one "Win Rate" in the profile → then close #161.
-- [ ] Decide: align the season-award Top Pair (win rate, min 3) with `compareBestPair`?
-- [ ] Fix Combos counting non-approved (and pairs-season) matches — build `combos` from `individualMatches`.
-- [ ] Optional: CombosView season picker; CombosView worst list still win-rate ascending.
+- [x] Season-award Top Pair aligned with `compareBestPair` (follow-up, PR #163).
+- [x] Combos "bug" resolved by deleting the unreachable CombosView (follow-up, PR #163).
 - [ ] Latent: `team.sort()` mutation in the PlayerStats partnership builder.
 - [ ] Pre-existing lint: `public/sw.js` (`clients` global, unused `e`), `scripts/generate-pwa-icons.js` (unused `writeFileSync`).
 - [ ] gh on this PC: permanent fix needs IT to trust `AAA Certificate Services` / self-signed `Sectigo Public Server Authentication Root E46`; otherwise keep the Node client.
@@ -116,8 +127,10 @@
 
 ## Commits & Deploy
 - **Commit 1:** `2b8ce71` — [Session106] fix(#161): Best Pair by most wins; drop duplicate Win Rate + H2H ELO clutter (#162) (SW v248)
-- **Commit 2:** [Session106] docs: log S106
-- **Live:** https://padel-battle.vercel.app (SW v248)
+- **Commit 2:** `6c849fe` — [Session106] docs: log S106
+- **Commit 3:** `d95a1f6` — [Session106] fix: align season award + duos standings to wins-first; remove dead Combos screen (#163) (SW v249)
+- **Commit 4:** [Session106] docs: S106 follow-up
+- **Live:** https://padel-battle.vercel.app (SW v249)
 - **Issues:** #161 fixed + deployed, left open pending device confirmation
 
 ---

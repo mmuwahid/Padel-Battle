@@ -687,6 +687,9 @@
 | 2026-12-15 | A "no ELO suffix" check passed on 0 options | No guard against empty input; the selects only exist on the H2H sub-tab | **Every "none of X" assertion needs a sibling "found N>0 X" assertion.** |
 | 2026-12-15 | Commit message claimed the Analytics card and the Combos tab "can never disagree" | Same comparator ≠ same data scope (Combos is all-time) | **State exactly what shared code guarantees, not more.** |
 | 2026-12-15 | Wrote a temp file at the drive root and `rm`'d it in the same command; blocked by the safety check | Sloppy one-liner | **Temp files go in the scratchpad, so no `rm` is needed.** |
+| 2026-12-15 | Told the user about a "Combos tab", changed its sorting in PR #162, then flagged a "Combos bug" — the screen was unreachable dead code | Grepped for the component, not for a route to it | **Before proposing a change to a surface, prove it is reachable: grep the nav arrays (`TL`/`TR` in theme.js), every `setTab(` and the sidebar.** |
+| 2026-12-15 | A mutation check compared arrays that were the same objects (`require()` cache), so it could only pass | Used `require` for the "pristine" copy | **A pristine reference must be a deep copy read fresh from disk (`JSON.parse(fs.readFileSync(...))`).** |
+| 2026-12-15 | `pr.cjs` still hardcoded the merged S106 branch; re-running it unedited would have targeted the wrong PR | Wrote a one-off script, then reused it | **Scripts that open/merge PRs take the branch as an argument and abort if the PR head differs.** |
 
 ### Patterns That Work
 - [2026-12-15] **`gh` on a locked-down Windows PC:** Go uses only the Windows root store and ignores `SSL_CERT_FILE`. If `X509Chain` shows `PartialChain` for api.github.com, use Node (bundled Mozilla roots, full verification) + `GH_TOKEN="$(gh auth token)"` as a REST client: list issues, open a PR, poll `mergeable`, squash-merge. Never `-k`, never import roots into a work machine without the user. Scripts: `_wip/s106-github-node/`.
@@ -694,3 +697,5 @@
 - [2026-12-15] **Prove a ranking bug on real data, then give the user the alternatives as a table.** "Min 3 matches + win rate" sounded reasonable but put a 0W-3L pair in the S2 top 3; the table made the choice obvious.
 - [2026-12-15] **Negative control = same expectations, old code:** `git stash` → run the harness on `main` → `git stash pop`. Main failed exactly the 7 reported checks, the fix passed 14/14.
 - [2026-12-15] **Before deleting CSS, count JSX consumers per class.** `.dpro-wr` looked orphaned but PairStats uses it (and it is defined twice); only its 5 sub-classes were.
+- [2026-12-15] **PR `mergeable_state=unstable` with `mergeable=true` usually means a status check is still pending.** Read `/commits/<sha>/status` before merging. Here a second Vercel project (`project-eg86y`) reports on every commit; it turned green a minute later and the PR went `clean`.
+- [2026-12-15] **Extract ranking rules into named comparators** (`compareBestPair`, `compareWorstPair`, `comparePairStanding`). The bug class (#160, #161, duos) was the same rule re-implemented differently in 6 places; three helpers now cover all of them.
