@@ -19,7 +19,7 @@
 - **Workaround:** Node's bundled Mozilla roots (144) verify the chain fully, so a small Node REST client + `gh auth token` lists issues, opens PRs and merges them. Scripts saved to `_wip/s106-github-node/` (OneDrive root).
 - Open issues: **#161 (NEW, filed 2026-12-04 — after S105, in no doc)**, #156, #137, #124.
 
-### #161 Best pairs logic (FIXED + deployed — awaiting on-device confirmation)
+### #161 Best pairs logic (FIXED, deployed, confirmed on device, CLOSED)
 - Report: the Analytics Best Pair card showed Moody + Nikhil as #1 although Jawad + Nikhil had more wins.
 - Root cause: the `PlayerStats.jsx` partnership comparator sorted by **win rate first** with no minimum (`w+l>=1`). Season 2: Moody + Nikhil 2W-0L (100%) beat Jawad + Nikhil 4W-2L (67%).
 - Proven read-only on live Padel Stars League data (25 approved: S1 = 9, S2 = 16) with the repo's real `win()` / `setTotals()`, not a reimplementation.
@@ -92,7 +92,7 @@
 - Best Pair = most wins → win rate → games-diff → games (USER, option B).
 - Spread = PlayerStats + CombosView only (USER). **Corrected later the same session:** CombosView turned out to be unreachable, so that part of the spread did nothing; the follow-up deleted it and aligned the season award instead (USER).
 - Did NOT import a root CA into the work PC's trust store and did not use insecure flags for the API; Node with bundled roots instead.
-- #161 stays OPEN until on-device confirmation (same as #158–#160).
+- #161 was meant to stay open until on-device confirmation (same as #158–#160), but GitHub auto-closed it at the #162 merge — the squash title `fix(#161):` is a closing keyword. The owner confirmed on device the same day; a summary comment was added.
 
 ## Lessons Learned
 
@@ -105,6 +105,7 @@
 | 2026-12-15 | Commit message claimed the Analytics card and the Combos tab "can never disagree" | Same comparator ≠ same data scope (Combos is all-time) | **State exactly what shared code guarantees (same ordering), not more.** |
 | 2026-12-15 | Wrote a temp file at the drive root and `rm`'d it in one command; the safety check blocked it | Sloppy one-liner | **Temp files go in the scratchpad; then no `rm` is needed.** |
 | 2026-12-15 | Told the user about a "Combos tab", changed its sorting in PR #162, then flagged a "Combos bug" — the screen was unreachable dead code | Grepped for the component, not for a route to it | **Before proposing a change to a surface, prove it is reachable: grep the nav arrays (`TL`/`TR` in theme.js), every `setTab(` and the sidebar.** |
+| 2026-12-15 | Said #161 would stay open until device confirmation; GitHub had already auto-closed it when PR #162 merged | The squash commit title `fix(#161):` is a GitHub closing keyword ("fix #161"); "Refs #161" in the PR body did not prevent it | **To keep an issue open after merge, never write `fix`/`fixes`/`close`/`resolve` next to `#N` in a commit or PR title — use `(#N)` or `refs #N` — and check the issue state after merging.** |
 
 ### Validated Patterns
 - **Node + `gh auth token` as a GitHub REST client** when gh's Go TLS fails on Windows. Node verifies against its bundled Mozilla roots, so it isn't a bypass. **Why:** keeps the PR workflow (open, dry-run mergeability, squash-merge) on a locked-down corporate PC.
@@ -115,7 +116,7 @@
 
 ## Next Actions
 - [ ] **USER, by 2026-12-18:** regenerate the Apple client secret and paste it into Supabase (command in `tasks/todo.md`).
-- [ ] **USER:** confirm on device (fully close + reopen the PWA): S2 Best Pair = Jawad + Nikhil; H2H dropdown without ELO; one "Win Rate" in the profile → then close #161.
+- [x] **USER:** confirmed on device (v249) → #161 closed, summary comment posted.
 - [x] Season-award Top Pair aligned with `compareBestPair` (follow-up, PR #163).
 - [x] Combos "bug" resolved by deleting the unreachable CombosView (follow-up, PR #163).
 - [ ] Latent: `team.sort()` mutation in the PlayerStats partnership builder.
@@ -131,7 +132,7 @@
 - **Commit 3:** `d95a1f6` — [Session106] fix: align season award + duos standings to wins-first; remove dead Combos screen (#163) (SW v249)
 - **Commit 4:** [Session106] docs: S106 follow-up
 - **Live:** https://padel-battle.vercel.app (SW v249)
-- **Issues:** #161 fixed + deployed, left open pending device confirmation
+- **Issues:** #161 fixed, deployed, confirmed on device and closed
 
 ---
 _Session logged: 2026-12-15 | Logged by: Claude | Session106_

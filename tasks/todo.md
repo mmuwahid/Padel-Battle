@@ -10,7 +10,7 @@
 - [ ] **USER:** regenerate + paste into Supabase → Authentication → Providers → Apple → Secret Key. On PC UNHOEC03 the key is at the OneDrive workspace root:
   `cd /c/Users/UNHOEC03/dev/Padel-Battle && PADEL_P8_PATH="C:/Users/UNHOEC03/OneDrive - United Engineering Construction/11 - AI & Digital/Works In Progress/Padel Battle APP/AuthKey_NTSQJCBXXH.p8" node scripts/gen-apple-secret.cjs`
   Then record the new expiry (the script prints it) here and in memory `project_padelhub`.
-- [ ] **USER:** device check of S106 on **v249** — one test covers both deploys (fully close + reopen the PWA): S2 Best Pair = Jawad + Nikhil; H2H dropdown without ELO; one "Win Rate" in the player profile → close #161 (use the Node client on UNHOEC03).
+- [x] **USER device check of S106 on v249 — passed (2026-12-15); #161 closed** (GitHub auto-closed it at the #162 merge — the squash title `fix(#161):` is a closing keyword; summary comment posted).
 - [x] ~~Combos tab counts non-approved matches~~ — the screen was unreachable dead code; **deleted** (PR #163).
 - [x] Season-award Top Pair + WhatsApp report worst pair aligned with the in-app cards (PR #163).
 - [ ] First pre-built-team (duos) season: smoke-test the Ranking tab, pair cards and Pair Standings on real data (verified only on synthetic data so far).
@@ -43,7 +43,7 @@
 ### S106 outcomes (this session — archived)
 - [x] Cold start on PC UNHOEC03: no cross-PC lag (`main`=origin `0f3e9eb`), mirror synced, Supabase `ACTIVE_HEALTHY`.
 - [x] Diagnosed `gh` failure: Windows trust store lacks GitHub's Sectigo ECC anchor (`PartialChain`); the token is valid. Node REST client in `_wip/s106-github-node/`.
-- [x] **#161 fixed + deployed** — `compareBestPair` (most wins → win% → games-diff → games) in PlayerStats + CombosView. Left OPEN pending device check.
+- [x] **#161 fixed + deployed** — `compareBestPair` (most wins → win% → games-diff → games) in PlayerStats + CombosView. Confirmed on device; **#161 closed**.
 - [x] H2H dropdowns: `(ELO)` suffix removed (USER).
 - [x] Player drill-down: duplicate Win Rate bar removed, "Effectiveness" → "Win Rate", 5 orphaned CSS rules dropped (USER).
 - [x] ScheduleView `seasonRosters` lint error fixed; `gen-apple-secret.cjs` reads `PADEL_P8_PATH`.
