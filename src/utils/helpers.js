@@ -11,12 +11,12 @@ export function formatDateParts(d){const dt=new Date(d);const dow=dt.toLocaleStr
 export function setTotals(sets){return sets.reduce(([a,b],[x,y])=>[a+x,b+y],[0,0]);}
 
 // #161 (S106, USER-CONFIRMED): canonical "Best Pair" ordering, shared by the
-// Analytics card + Partnership Ranking (PlayerStats) and the Best Pairs tab
-// (CombosView) so they can never disagree. Ranks by ABSOLUTE WINS first — the
-// mirror of the #160 Worst-Pair rule (most losses). Win rate alone let a 2W-0L
-// pair outrank a 4W-2L pair. Order: most wins → win rate → games-diff → games.
-// Accepts both record shapes in use: {w,l} (PlayerStats) and {wins,losses}
-// (CombosView). `??` not `||`, so a genuine 0 is kept rather than skipped.
+// Analytics card + Partnership Ranking (PlayerStats) and the season award Top
+// Pair (App calculateSeasonAwards, also the WhatsApp report). Ranks by ABSOLUTE
+// WINS first — the mirror of the #160 Worst-Pair rule (most losses). Win rate
+// alone let a 2W-0L pair outrank a 4W-2L pair. Order: most wins → win rate →
+// games-diff → games. Accepts {w,l} and {wins,losses} records; `??` not `||`,
+// so a genuine 0 is kept rather than skipped.
 export function compareBestPair(a,b){
   const aw=a.w??a.wins,al=a.l??a.losses,bw=b.w??b.wins,bl=b.l??b.losses;
   if(bw!==aw)return bw-aw;
@@ -24,6 +24,45 @@ export function compareBestPair(a,b){
   if(pB!==pA)return pB-pA;
   if((b.gamesDiff||0)!==(a.gamesDiff||0))return (b.gamesDiff||0)-(a.gamesDiff||0);
   return (bw+bl)-(aw+al);
+}
+
+// #160 (S105, USER-CONFIRMED): canonical "Worst Pair" ordering — most losses →
+// worst games-diff → most games. Shared by the Analytics Worst Pair card
+// (PlayerStats) and the season report (App buildSeasonReport). Takes {w,l}.
+export function compareWorstPair(a,b){
+  if(b.l!==a.l)return b.l-a.l;
+  if((a.gamesDiff||0)!==(b.gamesDiff||0))return (a.gamesDiff||0)-(b.gamesDiff||0);
+  return (b.w+b.l)-(a.w+a.l);
+}
+
+// S106: per-pair record over 2-player teams -> [{a,b,w,l,gamesDiff}], a<b.
+// Copies before sorting, so match.team_a / team_b are never mutated.
+export function pairRecords(matches){
+  const rec={};
+  matches.forEach(m=>{
+    const w=win(m.sets);const [gA,gB]=setTotals(m.sets);
+    [[m.team_a,w==="A",gA-gB],[m.team_b,w==="B",gB-gA]].forEach(([team,won,diff])=>{
+      if(!team||team.length!==2)return;
+      const [a,b]=[...team].sort();const k=`${a}|${b}`;
+      if(!rec[k])rec[k]={a,b,w:0,l:0,gamesDiff:0};
+      if(won)rec[k].w++;else rec[k].l++;
+      rec[k].gamesDiff+=diff;
+    });
+  });
+  return Object.values(rec);
+}
+
+// S106 (USER-CONFIRMED): duos-season standings order — identical to the
+// individual season Ranking (App seasonLb): wins → win rate → ELO → matches
+// played. Used by the Ranking tab leaderboard (PairsRanking) and the Players
+// tab pair cards + Pair Standings (PairsList) so they always agree.
+export function comparePairStanding(a,b){
+  if(b.mw!==a.mw)return b.mw-a.mw;
+  const wA=a.mp?a.mw/a.mp:0,wB=b.mp?b.mw/b.mp:0;
+  if(wB!==wA)return wB-wA;
+  const eA=a.elo||1500,eB=b.elo||1500;
+  if(eB!==eA)return eB-eA;
+  return b.mp-a.mp;
 }
 
 // S100 #151: a player profile counts as "complete" only when every mandatory

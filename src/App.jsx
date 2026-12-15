@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback, Suspense, lazy } from "react";
 import { supabase } from './supabase';
 import { A, BG, CD, CD2, BD, TX, MT, DG, GD, SV, BZ, BL, PU, TL, TR } from './theme';
-import { formatTeam, win, formatDate, setTotals, flagEmoji, isProfileComplete } from './utils/helpers';
+import { formatTeam, win, formatDate, setTotals, flagEmoji, isProfileComplete, pairRecords, compareBestPair, compareWorstPair } from './utils/helpers';
 import { calcElo } from './utils/elo';
 import { pressable } from './utils/a11y';
 import { RULES, ARGUED } from './data/rules';
@@ -49,7 +49,6 @@ const PairsList = lazyWithReload(() => import('./components/PairsList').then(m =
 const PairStats = lazyWithReload(() => import('./components/PairStats').then(m => ({default: m.PairStats})));
 const ScheduleView = lazyWithReload(() => import('./components/ScheduleView').then(m => ({default: m.ScheduleView})));
 const MatchHistory = lazyWithReload(() => import('./components/MatchHistory').then(m => ({default: m.MatchHistory})));
-const CombosView = lazyWithReload(() => import('./components/CombosView').then(m => ({default: m.CombosView})));
 const GameMode = lazyWithReload(() => import('./components/GameMode').then(m => ({default: m.GameMode})));
 const AdminDashboard = lazyWithReload(() => import('./components/AdminDashboard').then(m => ({default: m.AdminDashboard})));
 const PlayerManagement = lazyWithReload(() => import('./components/PlayerManagement').then(m => ({default: m.PlayerManagement})));
@@ -276,7 +275,6 @@ function AppContent({leagueId,user,leagues,leagueHandlers}){
   // Preload lazy chunks on first mount to eliminate loading flash on first tab switch
   useEffect(()=>{
     import('./components/PlayerStats');
-    import('./components/CombosView');
     import('./components/GameMode');
   },[]);
 
@@ -579,22 +577,12 @@ function AppContent({leagueId,user,leagues,leagueHandlers}){
     const mostActive = Object.entries(pStats).reduce((a, b) => b[1].games > a[1].games ? b : a, ['', { games: 0 }]);
     if (mostActive[0] && mostActive[1].games > 0) awards.mostActive = { playerId: mostActive[0], value: mostActive[1].games };
 
-    // Top Pair (best win rate, min 3 matches together)
-    const pairs = {};
-    seasonMatches.forEach(m => {
-      const keyA = [m.team_a[0], m.team_a[1]].sort().join('|');
-      const keyB = [m.team_b[0], m.team_b[1]].sort().join('|');
-      if (!pairs[keyA]) pairs[keyA] = { wins: 0, total: 0 };
-      if (!pairs[keyB]) pairs[keyB] = { wins: 0, total: 0 };
-      pairs[keyA].total++; pairs[keyB].total++;
-      if (win(m.sets) === 'A') pairs[keyA].wins++;
-      else pairs[keyB].wins++;
-    });
-    const validPairs = Object.entries(pairs).filter(([_key, p]) => p.total >= 3);
-    if (validPairs.length > 0) {
-      const best = validPairs.reduce((a, b) => (b[1].wins / b[1].total) > (a[1].wins / a[1].total) ? b : a);
-      const [p1, p2] = best[0].split('|');
-      awards.topPair = { playerIds: [p1, p2], wins: best[1].wins, total: best[1].total, winRate: ((best[1].wins / best[1].total) * 100).toFixed(0) };
+    // Top Pair — #161 (S106, USER): same ordering as the Analytics Best Pair card
+    // (compareBestPair: most wins → win rate → games-diff → games), no minimum.
+    const best = pairRecords(seasonMatches).sort(compareBestPair)[0];
+    if (best) {
+      const total = best.w + best.l;
+      awards.topPair = { playerIds: [best.a, best.b], wins: best.w, total, winRate: ((best.w / total) * 100).toFixed(0) };
     }
 
     // Most MOTM
@@ -805,24 +793,16 @@ function AppContent({leagueId,user,leagues,leagueHandlers}){
       if (maxL > lossStreak.value) lossStreak = { playerId: p.id, value: maxL };
     });
 
-    // Worst partnership (min 3 matches together, lowest win rate; needs >= 2
-    // qualifying pairs so it stays distinct from the best pair)
-    const pairs = {};
-    seasonMatches.forEach(m => {
-      const keyA = [m.team_a[0], m.team_a[1]].sort().join("|");
-      const keyB = [m.team_b[0], m.team_b[1]].sort().join("|");
-      if (!pairs[keyA]) pairs[keyA] = { wins: 0, total: 0 };
-      if (!pairs[keyB]) pairs[keyB] = { wins: 0, total: 0 };
-      pairs[keyA].total++; pairs[keyB].total++;
-      if (win(m.sets) === "A") pairs[keyA].wins++; else pairs[keyB].wins++;
-    });
-    const validPairs = Object.entries(pairs).filter(([_k, p]) => p.total >= 3);
-    let worstPair = null;
-    if (validPairs.length >= 2) {
-      const worst = validPairs.reduce((a, b) => (b[1].wins / b[1].total) < (a[1].wins / a[1].total) ? b : a);
-      const [w1, w2] = worst[0].split("|");
-      worstPair = { ids: [w1, w2], wins: worst[1].wins, total: worst[1].total, wr: ((worst[1].wins / worst[1].total) * 100).toFixed(0) };
-    }
+    // Worst partnership — S106 (USER): same rule as the in-app Worst Pair card
+    // (#160, compareWorstPair: most losses → worst games-diff → most games).
+    // Never the Top Pair, and only a pair that actually lost a match.
+    const topKey = awards.topPair ? [...awards.topPair.playerIds].sort().join("|") : null;
+    const worst = pairRecords(seasonMatches)
+      .filter(p => p.l > 0 && `${p.a}|${p.b}` !== topKey)
+      .sort(compareWorstPair)[0];
+    const worstPair = worst
+      ? { ids: [worst.a, worst.b], wins: worst.w, total: worst.w + worst.l, wr: ((worst.w / (worst.w + worst.l)) * 100).toFixed(0) }
+      : null;
 
     const lines = [];
     lines.push(`\u{1F3BE} PadelHub \u2014 ${season.name} Report`);
@@ -852,22 +832,6 @@ function AppContent({leagueId,user,leagues,leagueHandlers}){
     if (navigator.share) navigator.share({ title: "PadelHub Season Report", text }).catch(() => {});
     else { navigator.clipboard.writeText(text); showToast("Season report copied!"); }
   };
-
-  // Combos (most common team-ups). Issue #96: gamesDiff = signed sum of (myGames - oppGames) across all sets.
-  const combos = useMemo(()=>{
-    const combo={};
-    matches.forEach(m=>{
-      const w=win(m.sets);
-      const [gA,gB]=setTotals(m.sets);
-      [[m.team_a,w==="A",gA-gB],[m.team_b,w==="B",gB-gA]].forEach(([t,won,diff])=>{
-        const key=t.slice().sort().join(",");
-        if(!combo[key])combo[key]={players:t,wins:0,losses:0,gamesDiff:0};
-        if(won)combo[key].wins++;else combo[key].losses++;
-        combo[key].gamesDiff+=diff;
-      });
-    });
-    return Object.values(combo).map(c=>({...c,games:c.wins+c.losses})).sort((a,b)=>b.games-a.games);
-  },[matches]);
 
   // S067: pull-to-refresh — placed BEFORE the early `if (loading)` and
   // `if (!leagueId)` returns to satisfy Rules of Hooks (Lesson #25 BF-32).
@@ -1482,17 +1446,6 @@ function AppContent({leagueId,user,leagues,leagueHandlers}){
             />
           </div>
         </div>
-      )}
-
-      {/* COMBOS TAB */}
-      {!sidebarView && tab==="combos"&&(
-        <ErrorBoundary><Suspense fallback={<LazyFallback/>}><CombosView
-          combos={combos}
-          players={players}
-          matches={approvedMatches}
-          pm={Object.fromEntries(players.map(p=>[p.id,p]))}
-          getName={getName}
-        /></Suspense></ErrorBoundary>
       )}
 
       {/* PLAYERS TAB */}

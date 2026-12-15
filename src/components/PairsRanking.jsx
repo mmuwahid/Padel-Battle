@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import Icon from "./Icon";
-import { flagEmoji } from "../utils/helpers";
+import { flagEmoji, comparePairStanding } from "../utils/helpers";
 import { pressable } from "../utils/a11y";
 
 // Podium card extracted outside PairsRanking to satisfy react-hooks/static-components.
@@ -82,11 +82,9 @@ export function PairsRanking({ pairs, matches, players, getName: _getName, onPai
       }
       const eff = mp > 0 ? Math.round((mw / mp) * 100) : 0;
       return { ...pr, mp, mw, ml, cw, eff, last5, motm_a, motm_b };
-    }).sort((a, b) => {
-      if (b.eff !== a.eff) return b.eff - a.eff;
-      if (b.mw !== a.mw) return b.mw - a.mw;
-      return (b.elo || 1500) - (a.elo || 1500);
-    });
+    // S106 (USER): wins first, same as the individual Ranking. EFF% first let a
+    // 1-0 pair outrank a 6-2 pair (#161 class).
+    }).sort(comparePairStanding);
   }, [pairs, matches]);
 
   // Helpers

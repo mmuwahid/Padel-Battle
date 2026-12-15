@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import Icon from "./Icon";
-import { flagEmoji } from "../utils/helpers";
+import { flagEmoji, comparePairStanding } from "../utils/helpers";
 
 // Issue #92 — Players-tab content for pairs-format seasons.
 // Replaces PlayerStats entirely when selectedSeason.format === 'pairs'.
@@ -81,17 +81,11 @@ export function PairsList({ pairs, matches, players, getName, onPairClick }) {
     });
   }, [pairs, matches]);
 
-  // Ranked variants
-  const byEff = useMemo(() => [...pairStats].sort((a, b) => {
-    if (b.eff !== a.eff) return b.eff - a.eff;
-    if (b.mw !== a.mw) return b.mw - a.mw;
-    return b.mp - a.mp;
-  }), [pairStats]);
-
-  const byMatchesWon = useMemo(() => [...pairStats].sort((a, b) => {
-    if (b.mw !== a.mw) return b.mw - a.mw;
-    return b.eff - a.eff;
-  }), [pairStats]);
+  // S106 (USER): ONE ranking for the pair cards and Pair Standings, in the same
+  // order as the Ranking tab and the individual Ranking (comparePairStanding).
+  // Previously the cards sorted EFF% first and Standings wins first, so they
+  // could disagree on #1.
+  const ranked = useMemo(() => [...pairStats].sort(comparePairStanding), [pairStats]);
 
   // Pair-vs-pair H2H when both selected
   const h2hRecord = useMemo(() => {
@@ -163,10 +157,10 @@ export function PairsList({ pairs, matches, players, getName, onPairClick }) {
       {subTab === "pairs" && (
         <>
           <div className="adsub" style={{ padding: "4px 18px 8px" }}>
-            {byEff.length} {byEff.length === 1 ? "pair" : "pairs"}
+            {ranked.length} {ranked.length === 1 ? "pair" : "pairs"}
           </div>
           <div style={{ padding: "0 18px 24px", display: "flex", flexDirection: "column", gap: 8 }}>
-            {byEff.map((pr) => {
+            {ranked.map((pr) => {
               const pa = playerById.get(pr.player_a_id);
               const pb = playerById.get(pr.player_b_id);
               const nameA = pa ? (pa.nickname || pa.name) : getName(pr.player_a_id);
@@ -220,7 +214,7 @@ export function PairsList({ pairs, matches, players, getName, onPairClick }) {
           {/* LEAGUE — 7-col Pairs Standings (#/Pair/MP/MW/ML/CW/EFF%), top 5 */}
           {analyticsSection === "league" && (
             <div className="an-card-pair">
-              <div className="an-card-h">Pair Standings <span style={{ float: "right", color: "var(--muted)", fontFamily: "var(--mono)", fontSize: 10 }}>top {Math.min(5, byMatchesWon.length)}</span></div>
+              <div className="an-card-h">Pair Standings <span style={{ float: "right", color: "var(--muted)", fontFamily: "var(--mono)", fontSize: 10 }}>top {Math.min(5, ranked.length)}</span></div>
               <div className="prk-table-pair">
                 <div className="prk-h">#</div>
                 <div className="prk-h">Pair</div>
@@ -229,7 +223,7 @@ export function PairsList({ pairs, matches, players, getName, onPairClick }) {
                 <div className="prk-h">ML</div>
                 <div className="prk-h">CW</div>
                 <div className="prk-h">EFF%</div>
-                {byMatchesWon.slice(0, 5).map((pr, i) => {
+                {ranked.slice(0, 5).map((pr, i) => {
                   const rankClass = i === 0 ? "gd" : (i === 1 ? "si" : (i === 2 ? "br" : ""));
                   const rowClass = i < 3 ? `prk-row-${i+1}` : "";
                   const pa = playerById.get(pr.player_a_id);
@@ -256,7 +250,7 @@ export function PairsList({ pairs, matches, players, getName, onPairClick }) {
                   );
                 })}
               </div>
-              {byMatchesWon.length > 5 && (
+              {ranked.length > 5 && (
                 <div className="see-all-pair">Switch to the Ranking tab for the full leaderboard →</div>
               )}
             </div>
@@ -297,9 +291,9 @@ export function PairsList({ pairs, matches, players, getName, onPairClick }) {
           {analyticsSection === "synergy" && (
             <>
               <div className="syn-hint">
-                Sorted by <b>Matches Won</b> ↓ · Sets Won · Matches Won · Tiebreaks · EFF%
+                Sorted by <b>Matches Won</b> ↓ · EFF% · ELO · Matches Played
               </div>
-              {byMatchesWon.map((pr, i) => {
+              {ranked.map((pr, i) => {
                 const rankLabel = i === 0 ? "1st" : (i === 1 ? "2nd" : (i === 2 ? "3rd" : `${i+1}th`));
                 const rankColor = i === 0 ? "var(--accent)" : "var(--muted)";
                 return (
