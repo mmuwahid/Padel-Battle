@@ -10,6 +10,22 @@ export function formatDate(d){const dt=new Date(d);const dow=dt.toLocaleString("
 export function formatDateParts(d){const dt=new Date(d);const dow=dt.toLocaleString("en-GB",{weekday:"short"}).toUpperCase();const dd=String(dt.getDate()).padStart(2,"0");const mmm=dt.toLocaleString("en-GB",{month:"short"});const yyyy=dt.getFullYear();return {dow,date:`${dd} ${mmm} ${yyyy}`};}
 export function setTotals(sets){return sets.reduce(([a,b],[x,y])=>[a+x,b+y],[0,0]);}
 
+// #161 (S106, USER-CONFIRMED): canonical "Best Pair" ordering, shared by the
+// Analytics card + Partnership Ranking (PlayerStats) and the Best Pairs tab
+// (CombosView) so they can never disagree. Ranks by ABSOLUTE WINS first — the
+// mirror of the #160 Worst-Pair rule (most losses). Win rate alone let a 2W-0L
+// pair outrank a 4W-2L pair. Order: most wins → win rate → games-diff → games.
+// Accepts both record shapes in use: {w,l} (PlayerStats) and {wins,losses}
+// (CombosView). `??` not `||`, so a genuine 0 is kept rather than skipped.
+export function compareBestPair(a,b){
+  const aw=a.w??a.wins,al=a.l??a.losses,bw=b.w??b.wins,bl=b.l??b.losses;
+  if(bw!==aw)return bw-aw;
+  const pA=aw/(aw+al),pB=bw/(bw+bl);
+  if(pB!==pA)return pB-pA;
+  if((b.gamesDiff||0)!==(a.gamesDiff||0))return (b.gamesDiff||0)-(a.gamesDiff||0);
+  return (bw+bl)-(aw+al);
+}
+
 // S100 #151: a player profile counts as "complete" only when every mandatory
 // onboarding field is set — the same set OnboardingScreen.canStep1 and
 // EditMyProfile.canSave require (name, country, DOB, gender, court position,

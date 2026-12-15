@@ -6,7 +6,7 @@ import { ScoreStepper } from './ScoreStepper';
 import { validateMatch } from '../utils/scoringEngine';
 import Icon from './Icon';
 
-export function ScheduleView({challenges,players,matches,supabase,leagueId,user,getName,isAdmin,onUpdate,showToast,sendPushNotification,sel,elo,seasonId,seasonRosters,openMatches,openMatchPlayers,claimedPlayer,scrollToOpenMatchId,onOpenMatchScrolled,onLogOpenMatch}){
+export function ScheduleView({challenges,players,matches,supabase,leagueId,user,getName,isAdmin,onUpdate,showToast,sendPushNotification,sel,elo,seasonId,openMatches,openMatchPlayers,claimedPlayer,scrollToOpenMatchId,onOpenMatchScrolled,onLogOpenMatch}){
   const [showForm,setShowForm]=useState(false);
   const [step,setStep]=useState(1); // 1=teams, 2=date/venue
   const [showShuffler,setShowShuffler]=useState(false); // FT-08

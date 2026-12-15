@@ -1,7 +1,7 @@
 import Icon from "./Icon";
 import React, { useState, useMemo } from "react";
 import { A, BG, CD, CD2, BD, TX, MT, DG, GD, SV, BZ, BL, PU } from '../theme';
-import { win, setTotals } from '../utils/helpers';
+import { win, setTotals, compareBestPair } from '../utils/helpers';
 
 export function CombosView({combos,players,matches,pm:_pm,getName}){
   const [view,setView]=useState("duos");
@@ -22,17 +22,13 @@ export function CombosView({combos,players,matches,pm:_pm,getName}){
   },[players,matches]);
 
   const activePlayers=players.filter(p=>{const s=matrix[p.id];return s&&Object.values(s).some(v=>v.games>0);});
-  // S1-03: Fix combos — sort best by win rate desc, worst by win rate asc
+  // S1-03: best and worst lists. #161 (S106): best now uses the shared
+  // compareBestPair (most wins first); worst still sorts by win rate asc.
   // Only show worst when 6+ unique combos exist to prevent overlap with top 3
   const activeCombos=combos.filter(c=>c.games>=1);
-  // Issue #96: secondary sort by gamesDiff (signed net games), then total games as final tiebreaker.
-  const sortedByWinRate=[...activeCombos].sort((a,b)=>{
-    const pA=a.games>0?a.wins/a.games:0, pB=b.games>0?b.wins/b.games:0;
-    if(pB!==pA)return pB-pA;
-    if((b.gamesDiff||0)!==(a.gamesDiff||0))return (b.gamesDiff||0)-(a.gamesDiff||0);
-    return b.games-a.games;
-  });
-  const top3=sortedByWinRate.slice(0,3);
+  // #161 (S106): same ordering as the Analytics Best Pair card (compareBestPair).
+  const sortedBest=[...activeCombos].sort(compareBestPair);
+  const top3=sortedBest.slice(0,3);
   const top3Keys=new Set(top3.map(c=>c.players.slice().sort().join(",")));
   // Worst: sort ascending by win rate, exclude any that appear in top 3
   const worstCandidates=[...activeCombos]

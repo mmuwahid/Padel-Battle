@@ -5,7 +5,7 @@ import { FD } from './FormDots';
 import Icon from './Icon';
 import { AvatarLightbox } from './AvatarLightbox';
 import { RecentMatches } from './RecentMatches';
-import { win, formatDate, setTotals, flagEmoji, getAge, findAvatar } from '../utils/helpers';
+import { win, formatDate, setTotals, flagEmoji, getAge, findAvatar, compareBestPair } from '../utils/helpers';
 import { gradeColor } from '../utils/grade';
 import { calcElo } from '../utils/elo';
 
@@ -218,13 +218,10 @@ export function PlayerStats({players,ps:_ps,pm,getStreak:_getStreak,getForm:_get
       });
     });
     const partnershipsRaw=Object.values(partnerStats).filter(p=>p.w+p.l>=1);
-    // Issue #96: secondary sort by gamesDiff, then games as final tiebreaker.
-    const partnerships=[...partnershipsRaw].sort((a,b)=>{
-      const pA=a.w/(a.w+a.l), pB=b.w/(b.w+b.l);
-      if(pB!==pA)return pB-pA;
-      if((b.gamesDiff||0)!==(a.gamesDiff||0))return (b.gamesDiff||0)-(a.gamesDiff||0);
-      return (b.w+b.l)-(a.w+a.l);
-    });
+    // #161 (S106): shared Best-Pair ordering — most wins → win rate → games-diff
+    // → games (see compareBestPair). Sorting the list itself, not just picking
+    // [0], keeps the Best Pair card and the Partnership Ranking list in agreement.
+    const partnerships=[...partnershipsRaw].sort(compareBestPair);
     const bestPartnership=partnerships[0]||null;
     const bestKey=bestPartnership?[bestPartnership.a,bestPartnership.b].slice().sort().join('|'):null;
     // #160 (S105, USER-CONFIRMED): "Worst Pair" now ranks by ABSOLUTE LOSSES, not
@@ -354,18 +351,9 @@ export function PlayerStats({players,ps:_ps,pm,getStreak:_getStreak,getForm:_get
           )}
           <div className="dpro-hero-stats">
             <div className="dpro-hs"><div className="dpro-hs-v elo">{e}</div><div className="dpro-hs-l">ELO</div></div>
-            <div className="dpro-hs"><div className="dpro-hs-v eff">{wp.toFixed(0)}%</div><div className="dpro-hs-l">Effectiveness</div></div>
+            <div className="dpro-hs"><div className="dpro-hs-v eff">{wp.toFixed(0)}%</div><div className="dpro-hs-l">Win Rate</div></div>
           </div>
           <div className="dpro-form"><FD f={scopedForm(sp)}/></div>
-        </section>
-
-        {/* Win-rate progress bar */}
-        <section className="dpro-wr">
-          <div className="dpro-wrh">
-            <div className="dpro-wrl">Win Rate</div>
-            <div className="dpro-wrp">{wp.toFixed(0)}%</div>
-          </div>
-          <div className="dpro-wrbg"><div className="dpro-wrf" style={{width:`${wp}%`}}/></div>
         </section>
 
         {/* Q4=B preserved 6-metric grid: row 1 (Match Played / Won / Lost) */}
@@ -714,14 +702,14 @@ export function PlayerStats({players,ps:_ps,pm,getStreak:_getStreak,getForm:_get
                 <label className="h2h-sel-l">Player 1</label>
                 <select aria-label="Player 1" className="h2h-sel" value={h2hP1||""} onChange={e=>setH2hP1(e.target.value||null)}>
                   <option value="">Select player</option>
-                  {players.map(p=><option key={p.id} value={p.id}>{(p.nickname||p.name)+(scopedElo?` (${Math.round(scopedElo[p.id]||1500)})`:"")}</option>)}
+                  {players.map(p=><option key={p.id} value={p.id}>{p.nickname||p.name}</option>)}
                 </select>
               </div>
               <div>
                 <label className="h2h-sel-l">Player 2</label>
                 <select aria-label="Player 2" className="h2h-sel" value={h2hP2||""} onChange={e=>setH2hP2(e.target.value||null)}>
                   <option value="">Select player</option>
-                  {players.filter(p=>p.id!==h2hP1).map(p=><option key={p.id} value={p.id}>{(p.nickname||p.name)+(scopedElo?` (${Math.round(scopedElo[p.id]||1500)})`:"")}</option>)}
+                  {players.filter(p=>p.id!==h2hP1).map(p=><option key={p.id} value={p.id}>{p.nickname||p.name}</option>)}
                 </select>
               </div>
             </div>
