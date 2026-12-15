@@ -676,3 +676,21 @@
 - [2026-09-25] **Retire a prop by `_`-prefixing it in the destructuring** (`ps:_ps`): any leftover reference becomes an undefined identifier that lint/build catch, instead of silently reading stale data.
 - [2026-09-25] **A scope picker must also render in the empty state**, otherwise choosing a season with no data hides the only control that gets you back out.
 - [2026-09-26] **iOS 26/27 Liquid Glass status-bar blur:** with `apple-mobile-web-app-status-bar-style=black-translucent` + `viewport-fit=cover`, iOS draws a ~35pt blur OVER page content under the status bar (much stronger in iOS 27). It renders above the web view: no CSS, meta or opaque overlay removes it. The only fix is `default` (opaque bar tinted by `theme-color`, web view inset below it). The meta is read at Add-to-Home-Screen time, so existing installs must delete + re-add the icon. Diagnostic tell: the header is sharp when rubber-banded down and blurs when it returns to the top.
+
+## S106 lessons (#161 Best Pair + profile cleanup, PC UNHOEC03, 2026-12-15)
+
+### Mistakes & rules
+| Date | Mistake | Root Cause | Prevention Rule |
+|------|---------|------------|-----------------|
+| 2026-12-15 | Told the user the gh token was invalid and that two independent faults blocked GitHub | Trusted `gh auth status`, and looked for config at the Unix path `~/.config/gh` instead of `%AppData%\GitHub CLI` | **Before declaring a gh auth failure, run `gh auth token` (no network). If it returns a token, "invalid token" is a network/TLS failure.** |
+| 2026-12-15 | Handed the user a command containing a no-op `node -e` and a `/tmp` path | Written in a hurry right after a denial | **Re-read every command given to the user; never route through `/tmp`.** |
+| 2026-12-15 | A "no ELO suffix" check passed on 0 options | No guard against empty input; the selects only exist on the H2H sub-tab | **Every "none of X" assertion needs a sibling "found N>0 X" assertion.** |
+| 2026-12-15 | Commit message claimed the Analytics card and the Combos tab "can never disagree" | Same comparator ≠ same data scope (Combos is all-time) | **State exactly what shared code guarantees, not more.** |
+| 2026-12-15 | Wrote a temp file at the drive root and `rm`'d it in the same command; blocked by the safety check | Sloppy one-liner | **Temp files go in the scratchpad, so no `rm` is needed.** |
+
+### Patterns That Work
+- [2026-12-15] **`gh` on a locked-down Windows PC:** Go uses only the Windows root store and ignores `SSL_CERT_FILE`. If `X509Chain` shows `PartialChain` for api.github.com, use Node (bundled Mozilla roots, full verification) + `GH_TOKEN="$(gh auth token)"` as a REST client: list issues, open a PR, poll `mergeable`, squash-merge. Never `-k`, never import roots into a work machine without the user. Scripts: `_wip/s106-github-node/`.
+- [2026-12-15] **EOL-preserving exact-match edits:** with `core.autocrlf=true` every file is CRLF on disk, so `\n` anchors silently miss. Normalise to LF to match, abort unless the anchor occurs exactly once, write back in the original endings, and pass a function to `String.replace` so `$` in JSX is literal. Check `git diff --stat --ignore-all-space` equals the plain stat (no EOL churn).
+- [2026-12-15] **Prove a ranking bug on real data, then give the user the alternatives as a table.** "Min 3 matches + win rate" sounded reasonable but put a 0W-3L pair in the S2 top 3; the table made the choice obvious.
+- [2026-12-15] **Negative control = same expectations, old code:** `git stash` → run the harness on `main` → `git stash pop`. Main failed exactly the 7 reported checks, the fix passed 14/14.
+- [2026-12-15] **Before deleting CSS, count JSX consumers per class.** `.dpro-wr` looked orphaned but PairStats uses it (and it is defined twice); only its 5 sub-classes were.
